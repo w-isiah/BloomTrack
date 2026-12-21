@@ -20,7 +20,7 @@ class Config:
     MYSQL_HOST = os.getenv('MYSQL_HOST', 'localhost')
     MYSQL_USER = os.getenv('MYSQL_USER', 'root')
     MYSQL_PASSWORD = os.getenv('MYSQL_PASSWORD', '')
-    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE', 'pos_db')
+    MYSQL_DATABASE = os.getenv('MYSQL_DATABASE', 'pos')
 
     # Session timeout after 30 minutes of inactivity
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)

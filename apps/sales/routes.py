@@ -36,12 +36,17 @@ def sales():
         cursor.execute('SELECT * FROM customer_list ORDER BY name')
         customers = cursor.fetchall()
 
-        # Fetch product data with category information using a JOIN
+        # Fetch product data with category and farm information
         cursor.execute('''
-            SELECT p.*, c.name AS category_name, c.description AS category_description
+            SELECT
+                p.*,
+                c.name AS category_name,
+                c.description AS category_description,
+                f.name AS farm_name
             FROM product_list p
             INNER JOIN category_list c ON p.category_id = c.CategoryID
-            ORDER BY name
+            LEFT JOIN farm_list f ON p.farm_id = f.farm_id
+            ORDER BY p.name
         ''')
         products = cursor.fetchall()
 
@@ -246,13 +251,13 @@ def sales_view():
         FROM sales s
         JOIN product_list p ON s.ProductID = p.ProductID
         JOIN customer_list c ON s.customer_id = c.CustomerID
-        LEFT JOIN farm_list f ON s.farm_id = f.farm_id
+        LEFT JOIN farm_list f ON p.farm_id = f.farm_id
         WHERE s.type = 'sales' AND DATE(s.date_updated) BETWEEN %s AND %s
         """
         params = [start_date, end_date]
 
         if selected_farm_id:
-            sales_query += " AND s.farm_id = %s"
+            sales_query += " AND p.farm_id = %s"
             params.append(selected_farm_id)
 
         sales_query += " ORDER BY s.date_updated DESC"
@@ -748,27 +753,75 @@ def edit_sale(salesID):
 
 @blueprint.route('/discount_percentage', methods=['GET', 'POST'])
 def discount_percentage():
-    if request.method == 'POST':
-        try:
-            original_price = float(request.form['original_price'])
-            discounted_price = float(request.form['discounted_price'])
+    connection = None
+    cursor = None
+    products = []
+    selected_product_id = request.form.get('product_id', '')
+    entered_discounted_price = request.form.get('discounted_price', '')
+    selected_product = None
+    original_price = None
+    discounted_price = None
+    discount_amount = None
+    discount_percentage = None
+    error = None
 
-            if original_price <= 0 or discounted_price < 0:
-                raise ValueError("Prices must be positive numbers.")
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            'SELECT ProductID, sku, name, price FROM product_list ORDER BY name'
+        )
+        products = cursor.fetchall()
 
-            discount_amount = original_price - discounted_price
-            discount_percentage = (discount_amount / original_price) * 100
+        if request.method == 'POST':
+            selected_product = next(
+                (
+                    product for product in products
+                    if str(product['ProductID']) == selected_product_id
+                ),
+                None
+            )
 
-            return render_template('sales/discount_percentage.html',
-                                   original_price=original_price, 
-                                   discounted_price=discounted_price,
-                                   discount_amount=discount_amount,
-                                   discount_percentage=discount_percentage)
-        except (ValueError, TypeError):
-            error = "Please enter valid numeric values."
-            return render_template('sales/discount_percentage.html',  error=error)
+            if not selected_product:
+                error = "Please select a valid item."
+            else:
+                try:
+                    discounted_price = Decimal(entered_discounted_price)
+                except InvalidOperation:
+                    error = "Enter a valid discounted price."
+                else:
+                    if not discounted_price.is_finite() or discounted_price < 0:
+                        error = "Discounted price must be a valid amount of zero or more."
+                    else:
+                        original_price = Decimal(str(selected_product['price']))
+                        if original_price <= 0:
+                            error = "The selected item's price must be greater than zero."
+                        else:
+                            discount_amount = original_price - discounted_price
+                            discount_percentage = (
+                                discount_amount / original_price * Decimal('100')
+                            ).quantize(Decimal('0.01'))
+    except mysql.connector.Error:
+        current_app.logger.exception("Database error loading items for discount calculator.")
+        error = "Unable to load items. Please try again."
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
 
-    return render_template('sales/discount_percentage.html')
+    return render_template(
+        'sales/discount_percentage.html',
+        products=products,
+        selected_product_id=selected_product_id,
+        selected_product=selected_product,
+        entered_discounted_price=entered_discounted_price,
+        original_price=original_price,
+        discounted_price=discounted_price,
+        discount_amount=discount_amount,
+        discount_percentage=discount_percentage,
+        error=error
+    )
 
 
 

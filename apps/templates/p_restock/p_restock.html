@@ -96,17 +96,15 @@
             <!-- Card Body -->
             <div class="card-body">
               <div class="table-responsive">
-                <form action="/restock_product" method="POST">
-                  <!-- CSRF Token for security -->
-                  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                   <table id="itemsTable" class="display stripe nowrap" style="width:100%">
                     <thead>
                       <tr>
                         <th>SKU</th>
                         <th>Name</th>
+                        <th>Farm</th>
                         <th>Re-Order</th>
                         <th>Quantity</th>
-                        <th>Restock</th>
+                        <th>Quantity Change</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -118,27 +116,23 @@
                           <small>
                             <b><i>Category:</i></b> {{ i.category_name }}
                           </small>   </td>
+                        <td>{{ i.farm_name or 'Not assigned' }}</td>
                         <td>{{ i.reorder_level }}</td>
                         <td>{{ i.quantity }}</td>
 
-                        <!-- Restock Form for Each Item -->
                         <td>
-                          <form action="/restock_item" method="POST">
-                           <!-- CSRF Token for security -->
-                           <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                           <!-- Hidden input for SKU -->
-                           <input type="hidden" name="sku" value="{{ i.sku }}">
-                           <!-- Input for restock quantity -->
-                           <input type="number" name="restock_quantity" min="1" value="1" class="form-control form-control-sm" style="width: 80px;">
-                           <!-- Submit button for each row -->
-                           <button type="submit" class="btn btn-sm btn-warning" style="margin-top: 5px;">Restock</button>
-                         </form>
-                       </td>
-                     </tr>
-                     {% endfor %}
-                   </tbody>
-                 </table>
-               </form>
+                          <form action="{{ url_for('p_restock_blueprint.restock_item') }}" method="POST">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="sku" value="{{ i.sku }}">
+                            <input type="number" name="quantity" min="{{ 0 - i.quantity }}" value="1" step="1" class="form-control form-control-sm" style="width: 80px;" aria-label="Quantity change for {{ i.name }}">
+                            <small class="form-text text-muted">Use a negative number to reduce stock.</small>
+                            <button type="submit" class="btn btn-sm btn-warning" style="margin-top: 5px;">Update</button>
+                          </form>
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
              </div>
            </div>
            <!-- /.card-body -->

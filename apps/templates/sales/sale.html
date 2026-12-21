@@ -92,7 +92,7 @@
                           <option data-available="{{ product.quantity }}"
                                   data-price="{{ product.price }}"
                                   value="{{ product.ProductID }}">
-                            {{ product.name }} | {{ product.category_name }} | {{ product.price }} | Available: {{ product.quantity }}
+                            {{ product.sku }} | {{ product.name }} | {{ product.category_name }} | {{ product.farm_name or 'Not assigned' }} | {{ product.price }} | Available: {{ product.quantity }}
                           </option>
                         {% endfor %}
                       </select>
