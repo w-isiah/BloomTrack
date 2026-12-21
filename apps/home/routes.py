@@ -96,7 +96,7 @@ def index():
                     SELECT p.*, f.name AS farm_name
                     FROM product_list p
                     LEFT JOIN farm_list f ON p.farm_id = f.farm_id
-                    WHERE p.reorder_level > p.quantity
+                    WHERE p.quantity <= p.reorder_level
                     ORDER BY p.name
                 """)
                 products_to_reorder = cursor.fetchall()

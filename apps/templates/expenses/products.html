@@ -136,9 +136,17 @@
                           </a>
                         </td>
                         <td>
-                          <a href="/delete_product/{{ i.ProductID }}">
-                            <button type="button" class="btn btn-danger btn-sm">Del</button>
-                          </a>
+                          {% if session.get('role') == 'super_admin' %}
+                          <form
+                            action="{{ url_for('products_blueprint.delete_product', get_id=i.ProductID) }}"
+                            method="POST"
+                            class="d-inline"
+                            onsubmit="return confirm('Delete this product? This cannot be undone.');"
+                          >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                          </form>
+                          {% endif %}
                         </td>
                       </tr>
                       {% endfor %}

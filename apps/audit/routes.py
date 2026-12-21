@@ -87,9 +87,13 @@ def inventory_view():
     if 'id' not in session:
         flash('Login required to access this page.', 'error')
         return redirect(url_for('authentication_blueprint.login'))
+    if session.get('role') != 'super_admin':
+        flash('Only super admins can access inventory movement reports.', 'error')
+        return redirect(url_for('home_blueprint.index'))
 
     connection = None
     cursor = None
+    user = None
     logs = []
     farms = []
     products = [] # NEW: Initialize products list

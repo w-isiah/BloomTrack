@@ -240,7 +240,7 @@ def sales_view():
             searched = True
 
         # Get all farms for filter dropdown (farm_id and name)
-        cursor.execute("SELECT farm_id, name FROM farm_list ORDER BY name")
+        cursor.execute("SELECT farm_id AS FarmID, name FROM farm_list ORDER BY name")
         farms = cursor.fetchall()
         
         # --- SALES QUERY ---

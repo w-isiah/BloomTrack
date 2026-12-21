@@ -1,7 +1,7 @@
 import os
 import random
 import logging
-from flask import render_template, request, redirect, url_for, flash, current_app,jsonify
+from flask import render_template, request, redirect, url_for, flash, current_app, jsonify, session
 from werkzeug.utils import secure_filename
 from mysql.connector import Error
 from apps import get_db_connection
@@ -216,7 +216,11 @@ def products_marketing():
             SELECT 
                 p.*, 
                 c.name AS category_name, 
-                p.stock_status
+                CASE
+                    WHEN p.quantity <= 0 THEN 'Out of Stock'
+                    WHEN p.quantity <= p.reorder_level THEN 'Low Stock'
+                    ELSE 'In Stock'
+                END AS availability_status
             FROM product_list p
             JOIN category_list c ON p.category_id = c.CategoryID
             ORDER BY p.name
@@ -538,14 +542,37 @@ def edit_product(product_id):
 
 
 
-@blueprint.route('/delete_product/<string:get_id>')
+@blueprint.route('/delete_product/<int:get_id>', methods=['POST'])
 def delete_product(get_id):
-    connection = get_db_connection()
-    cursor = connection.cursor(dictionary=True)
-    cursor.execute('DELETE FROM product_list WHERE ProductID = %s', (get_id,))
-    connection.commit()
-    cursor.close()
-    connection.close()
+    if not session.get('id'):
+        flash("You must be logged in to delete products.", "danger")
+        return redirect(url_for('authentication_blueprint.login'))
+    if session.get('role') != 'super_admin':
+        flash("Only super admins can delete products.", "danger")
+        return redirect(url_for('products_blueprint.products'))
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute('DELETE FROM product_list WHERE ProductID = %s', (get_id,))
+        if cursor.rowcount == 0:
+            flash("Product not found.", "warning")
+        else:
+            connection.commit()
+            flash("Product deleted successfully.", "success")
+    except mysql.connector.Error:
+        if connection:
+            connection.rollback()
+        current_app.logger.exception("Unable to delete product %s.", get_id)
+        flash("An error occurred while deleting the product.", "danger")
+    finally:
+        if cursor:
+            cursor.close()
+        if connection:
+            connection.close()
+
     return redirect(url_for('products_blueprint.products'))
 
 

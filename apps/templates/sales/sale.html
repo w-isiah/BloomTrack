@@ -92,7 +92,7 @@
                           <option data-available="{{ product.quantity }}"
                                   data-price="{{ product.price }}"
                                   value="{{ product.ProductID }}">
-                            {{ product.sku }} | {{ product.name }} | {{ product.category_name }} | {{ product.farm_name or 'Not assigned' }} | {{ product.price }} | Available: {{ product.quantity }}
+                            {{ product.sku }} | {{ product.name }} | {{ product.farm_name or 'Not assigned' }} | UGX {{ product.price }} | Stock: {{ product.quantity }}
                           </option>
                         {% endfor %}
                       </select>
@@ -121,22 +121,25 @@
                 <div class="col-md-8">
                   <h4>Cart Summary</h4>
                   <div id="cart-list">
-                    <table id="cart-table" class="table table-striped">
-                      <thead>
-                        <tr>
-                          <th>Product</th>
-                          <th>Quantity</th>
-                          <th>Total Price</th>
-                          <th>Discount (%)</th>
-                          <th>Discounted Price</th>
-                          <th>Action</th>
-                        </tr>
-                      </thead>
-                      <tbody id="item-list"></tbody>
-                    </table>
+                    <div class="table-responsive">
+                      <table id="cart-table" class="table table-striped">
+                        <thead>
+                          <tr>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Total Price</th>
+                            <th>Discount (%)</th>
+                            <th>Discounted Price</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody id="item-list"></tbody>
+                      </table>
+                    </div>
 
-                    <div class="total-price mb-2">
-                      <strong>Total: </strong><span id="total-price">0.00 Ugx</span>
+                    <div class="d-flex justify-content-between align-items-center bg-light rounded p-3 mb-3">
+                      <strong class="h4 mb-0">Total Due</strong>
+                      <span id="total-price" class="h4 mb-0">0.00 UGX</span>
                     </div>
 
                     <div class="form-group mb-3">
@@ -146,7 +149,7 @@
                     </div>
 
                     <div class="total-price mb-2">
-                      <strong>Change: </strong><span id="change">0.00 Ugx</span>
+                      <strong>Change: </strong><span id="change" class="font-weight-bold">0.00 UGX</span>
                     </div>
 
                     <div class="form-group">
@@ -158,7 +161,6 @@
               </div>
             </div>
 
-            <div class="card-footer">Footer</div>
           </div>
         </div>
 
@@ -197,9 +199,9 @@
       function updateTotalAmount() {
         totalAmount = 0;
         $('#item-list tr').each(function() {
-          totalAmount += parseFloat($(this).find('.discounted-price').text().replace(' Ugx', '')) || 0;
+          totalAmount += parseFloat($(this).find('.discounted-price').text().replace(' UGX', '')) || 0;
         });
-        $('#total-price').text(`${totalAmount.toFixed(2)} Ugx`);
+        $('#total-price').text(`${totalAmount.toFixed(2)} UGX`);
         $('#amount-tendered').trigger('keyup');
       }
 
@@ -231,9 +233,9 @@
           <tr data-product-id="${selectedOption.val()}">
             <td>${productName}</td>
             <td><input type="number" class="form-control cart-qty" value="${quantity}" min="1" max="${availableQty}" data-price="${price}"></td>
-            <td class="price">${totalPrice.toFixed(2)} Ugx</td>
+            <td class="price">${totalPrice.toFixed(2)} UGX</td>
             <td class="item-discount">${discount.toFixed(2)}%</td>
-            <td class="discounted-price">${discountedPrice.toFixed(2)} Ugx</td>
+            <td class="discounted-price">${discountedPrice.toFixed(2)} UGX</td>
             <td><button class="btn btn-sm btn-danger remove-item">Remove</button></td>
           </tr>
         `);
@@ -258,8 +260,8 @@
         const totalPrice = price * newQuantity;
         const discountedPrice = totalPrice - (totalPrice * discount / 100);
 
-        $(this).closest('tr').find('.price').text(`${totalPrice.toFixed(2)} Ugx`);
-        $(this).closest('tr').find('.discounted-price').text(`${discountedPrice.toFixed(2)} Ugx`);
+        $(this).closest('tr').find('.price').text(`${totalPrice.toFixed(2)} UGX`);
+        $(this).closest('tr').find('.discounted-price').text(`${discountedPrice.toFixed(2)} UGX`);
         updateTotalAmount();
       });
 
@@ -273,7 +275,7 @@
       $('#amount-tendered').on('keyup', function() {
         const tendered = parseFloat($(this).val()) || 0;
         const change = tendered - totalAmount;
-        $('#change').text(change < 0 ? `0.00 Ugx` : `${change.toFixed(2)} Ugx`);
+        $('#change').text(change < 0 ? `0.00 UGX` : `${change.toFixed(2)} UGX`);
       });
 
       // Checkout
@@ -289,9 +291,9 @@
         $('#item-list tr').each(function() {
           const productID = $(this).data('product-id');
           const quantity = parseInt($(this).find('.cart-qty').val());
-          const price = parseFloat($(this).find('.price').text().replace(' Ugx', ''));
+          const price = parseFloat($(this).find('.price').text().replace(' UGX', ''));
           const discount = parseFloat($(this).find('.item-discount').text().replace('%', ''));
-          const discountedPrice = parseFloat($(this).find('.discounted-price').text().replace(' Ugx', ''));
+          const discountedPrice = parseFloat($(this).find('.discounted-price').text().replace(' UGX', ''));
 
           cartItems.push({
             product_id: productID,
@@ -317,8 +319,8 @@
             showNotification('Success: ' + response.message);
             $('#pos-form')[0].reset();
             $('#item-list').empty();
-            $('#total-price').text('0.00 Ugx');
-            $('#change').text('0.00 Ugx');
+            $('#total-price').text('0.00 UGX');
+            $('#change').text('0.00 UGX');
           },
           error: function(xhr) {
             let msg = xhr.responseJSON?.message || 'An error occurred';

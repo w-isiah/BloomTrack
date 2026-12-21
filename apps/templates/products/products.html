@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}Items{% endblock %}
+{% block title %}Inventory{% endblock %}
 
 {% block body_class %}sidebar-mini{% endblock %}
 
@@ -10,146 +10,275 @@
 <link rel="stylesheet" href="/static/assets/css/adminlte.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/jquery.dataTables.min.css">
 <link rel="stylesheet" href="https://cdn.datatables.net/responsive/2.3.0/css/responsive.dataTables.min.css">
-
 <style>
-    .alert-container {
-        position: fixed;
-        top: 20px;
-        left: 50%;
-        transform: translateX(-50%);
-        z-index: 9999;
-        width: 80%;
-        display: none;
+    .inventory-metric {
+        min-height: 100px;
     }
-    .alert { opacity: 1; transition: opacity 1s ease-out; margin-bottom: 10px; }
-    .alert.alert-dismissible { padding-right: 30px; }
+
+    .inventory-metric .info-box-number {
+        font-size: 1.35rem;
+    }
+
+    .product-details {
+        min-width: 220px;
+    }
+
+    .product-thumb {
+        width: 48px;
+        height: 48px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #dee2e6;
+    }
+
+    .product-image-trigger {
+        display: inline-flex;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        cursor: zoom-in;
+    }
+
+    .product-image-trigger:focus-visible {
+        outline: 2px solid #007bff;
+        outline-offset: 3px;
+    }
+
+    .product-placeholder {
+        width: 48px;
+        height: 48px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        background: #f4f6f9;
+        color: #adb5bd;
+    }
+
+    #productTable td,
+    #productTable th {
+        vertical-align: middle;
+    }
+
+    @media (max-width: 575.98px) {
+        .inventory-actions {
+            width: 100%;
+            margin-top: 0.75rem;
+        }
+    }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="content-wrapper">
-
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="alert-container" id="flashMessageContainer">
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                        <strong>{{ message }}</strong>
-                        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-    {% endwith %}
-
     <section class="content-header">
         <div class="container-fluid">
-            <div class="row mb-2">
-                <div class="col-sm-6"><h1>Items</h1></div>
-                <div class="col-sm-6">
-                    <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="/index">Home</a></li>
-                        <li class="breadcrumb-item"><a href="/products">Items</a></li>
-                        <li class="breadcrumb-item active">Item List</li>
-                    </ol>
+            <div class="d-flex flex-wrap justify-content-between align-items-center">
+                <div>
+                    <h1 class="mb-1">Inventory</h1>
+                    <p class="text-muted mb-0">Review products, quantities, and stock status.</p>
                 </div>
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a href="{{ url_for('home_blueprint.index') }}">Home</a></li>
+                    <li class="breadcrumb-item active">Inventory</li>
+                </ol>
             </div>
         </div>
     </section>
 
     <section class="content">
         <div class="container-fluid">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+
+            {% set total_units = products|sum(attribute='quantity') %}
             <div class="row">
-                <div class="col-12">
-                    <div class="card card-primary">
-                        <div class="card-header">
-                            <h3 class="card-title">Product List</h3>
+                <div class="{% if session.get('role') == 'super_admin' %}col-lg-4{% else %}col-lg-6{% endif %} col-md-6">
+                    <div class="info-box shadow-sm inventory-metric">
+                        <span class="info-box-icon bg-primary"><i class="fas fa-boxes"></i></span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Products</span>
+                            <span class="info-box-number">{{ products|length }}</span>
+                            <span class="text-muted">Items in the catalog</span>
                         </div>
-                        <div class="card-body table-responsive">
-                            <table id="productTable" class="display stripe nowrap" style="width:100%">
-                                
-
-
-                                <thead>
-    <tr>
-        <th>SKU</th>
-        <th>Name</th>
-        <th>Re-Order</th>
-        <th>Quantity</th>
-        <th>Stock Status</th> <!-- NEW COLUMN -->
-        <th>Unit Price</th>
-        <th>Total Value</th>
-        <th>Image</th>
-        <th>Edit</th>
-        <th>Del</th>
-    </tr>
-</thead>
-<tbody>
-    {% for i in products %}
-    <tr>
-        <td>{{ i.sku }}</td>
-        <td>
-            {{ i.name }}<br>
-            <small><b><i>Category:</i></b> {{ i.category_name }}</small><br>
-            <small><b><i>Farm:</i></b> {{ i.farm_name }}</small>
-        </td>
-        <td>{{ i.reorder_level }}</td>
-        <td>{{ i.quantity }}</td>
-        <!-- NEW STOCK STATUS COLUMN -->
-        <td>
-            {% if i.stock_status == 'In Stock' %}
-                <span class="badge bg-success">{{ i.stock_status }}</span>
-            {% elif i.stock_status == 'Low Stock' %}
-                <span class="badge bg-warning">{{ i.stock_status }}</span>
-            {% elif i.stock_status == 'Out of Stock' %}
-                <span class="badge bg-danger">{{ i.stock_status }}</span>
-            {% else %}
-                <span class="badge bg-secondary">{{ i.stock_status }}</span>
-            {% endif %}
-        </td>
-        <td>{{ i.formatted_price }}</td>
-        <td>{% if session['role'] == 'super_admin' %} {{ i.formatted_total_price }} {% endif %}</td>
-        <td>
-            {% if i.image %}
-                <img src="/static/uploads/{{ i.image }}" alt="Product Image" style="width:100px; height:100px; object-fit:cover; border-radius:5px;">
-            {% else %}
-                <span>No Image</span>
-            {% endif %}
-        </td>
-        <td>
-            <a href="/edit_product/{{ i.ProductID }}">
-                <button type="button" class="btn btn-warning btn-sm">Edit</button>
-            </a>
-        </td>
-        <td>
-            {% if session['role'] == 'super_admin' %}
-                <a href="/delete_product/{{ i.ProductID }}">
-                    <button type="button" class="btn btn-danger btn-sm">Del</button>
-                </a>
-            {% endif %}
-        </td>
-    </tr>
-    {% endfor %}
-</tbody>
-
-
-
-                            </table>
-
-                            {% if session['role'] == 'super_admin' %}
-                            <div class="total-sum mt-3">
-                                <h4>Total Value of All Products: {{ formatted_total_sum }}</h4>
-                            </div>
-                            {% endif %}
+                    </div>
+                </div>
+                <div class="{% if session.get('role') == 'super_admin' %}col-lg-4{% else %}col-lg-6{% endif %} col-md-6">
+                    <div class="info-box shadow-sm inventory-metric">
+                        <span class="info-box-icon bg-info"><i class="fas fa-cubes"></i></span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Units on hand</span>
+                            <span class="info-box-number">{{ total_units }}</span>
+                            <span class="text-muted">Across all products</span>
                         </div>
+                    </div>
+                </div>
+                {% if session.get('role') == 'super_admin' %}
+                <div class="col-lg-4 col-md-12">
+                    <div class="info-box shadow-sm inventory-metric">
+                        <span class="info-box-icon bg-success"><i class="fas fa-coins"></i></span>
+                        <div class="info-box-content">
+                            <span class="info-box-text">Inventory value</span>
+                            <span class="info-box-number">{{ formatted_total_sum }}</span>
+                            <span class="text-muted">Based on current unit prices</span>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="card card-outline card-primary">
+                <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
+                    <div class="mr-auto">
+                        <h3 class="h5 mb-1">Product list</h3>
+                        <div class="text-muted small">Search by item, SKU, category, or farm.</div>
+                    </div>
+                    <div class="inventory-actions">
+                        <a href="{{ url_for('products_blueprint.add_product') }}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-plus mr-1"></i> Add item
+                        </a>
+                        {% if session.get('role') == 'super_admin' %}
+                        <a href="{{ url_for('p_restock_blueprint.p_restock') }}" class="btn btn-outline-primary btn-sm ml-1">
+                            <i class="fas fa-warehouse mr-1"></i> Adjust stock
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table id="productTable" class="table table-striped table-hover" style="width: 100%">
+                            <thead>
+                                <tr>
+                                    <th data-priority="5">SKU</th>
+                                    <th data-priority="1">Product</th>
+                                    <th data-priority="3">Quantity</th>
+                                    <th data-priority="4">Status</th>
+                                    <th data-priority="6">Unit price</th>
+                                    <th data-priority="7">Image</th>
+                                    <th data-priority="2">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for product in products %}
+                                <tr>
+                                    <td><span class="font-weight-bold">{{ product.sku }}</span></td>
+                                    <td class="product-details">
+                                        <div class="font-weight-bold">{{ product.name }}</div>
+                                        <small class="text-muted">
+                                            {{ product.category_name or 'Uncategorized' }}
+                                            &middot;
+                                            {{ product.farm_name or 'Farm not assigned' }}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <span class="font-weight-bold">{{ product.quantity }}</span>
+                                        <small class="d-block text-muted">Reorder at {{ product.reorder_level }}</small>
+                                    </td>
+                                    <td>
+                                        {% if product.quantity <= 0 %}
+                                        <span class="badge badge-danger">Out of stock</span>
+                                        {% elif product.quantity <= product.reorder_level %}
+                                        <span class="badge badge-warning">Low stock</span>
+                                        {% else %}
+                                        <span class="badge badge-success">In stock</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ product.formatted_price }}</td>
+                                    <td>
+                                        {% if product.image %}
+                                        <button
+                                            type="button"
+                                            class="product-image-trigger"
+                                            data-toggle="modal"
+                                            data-target="#productImageModal"
+                                            data-image="{{ url_for('static', filename='uploads/' ~ product.image) }}"
+                                            data-title="{{ product.name }}"
+                                            aria-label="View larger image of {{ product.name }}"
+                                        >
+                                            <img
+                                                src="{{ url_for('static', filename='uploads/' ~ product.image) }}"
+                                                alt=""
+                                                class="product-thumb"
+                                                loading="lazy"
+                                            >
+                                        </button>
+                                        {% else %}
+                                        <span class="product-placeholder" aria-label="No product image">
+                                            <i class="far fa-image" aria-hidden="true"></i>
+                                        </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm" role="group" aria-label="Actions for {{ product.name }}">
+                                            <a
+                                                href="{{ url_for('products_blueprint.edit_product', product_id=product.ProductID) }}"
+                                                class="btn btn-outline-primary"
+                                                aria-label="Edit {{ product.name }}"
+                                                title="Edit item"
+                                            >
+                                                <i class="fas fa-edit" aria-hidden="true"></i>
+                                            </a>
+                                            {% if session.get('role') == 'super_admin' %}
+                                            <form
+                                                action="{{ url_for('products_blueprint.delete_product', get_id=product.ProductID) }}"
+                                                method="POST"
+                                                class="d-inline"
+                                                onsubmit="return confirm('Delete this product? This cannot be undone.');"
+                                            >
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button
+                                                    type="submit"
+                                                    class="btn btn-outline-danger"
+                                                    aria-label="Delete {{ product.name }}"
+                                                    title="Delete item"
+                                                >
+                                                    <i class="fas fa-trash" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% else %}
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted py-4">
+                                        No products yet. Add an item to start tracking inventory.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
+    <div class="modal fade" id="productImageModal" tabindex="-1" role="dialog" aria-labelledby="productImageModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="productImageModalTitle">Product image</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="productImageModalImage" class="img-fluid" src="" alt="" style="max-height: 75vh; width: auto;">
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
@@ -159,23 +288,34 @@
 <script src="/static/assets/js/adminlte.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/responsive/2.3.0/js/dataTables.responsive.min.js"></script>
-
 <script>
-    $(document).ready(function() {
-        // Initialize DataTable
+    $(function() {
         $('#productTable').DataTable({
-            paging: true,
-            searching: true,
-            ordering: true,
+            autoWidth: false,
+            pageLength: 10,
             responsive: true,
-            stripeClasses: ['odd', 'even'],
-            language: { paginate: { next: 'Next', previous: 'Previous' } }
+            order: [[1, 'asc']],
+            columnDefs: [{ orderable: false, searchable: false, targets: [5, 6] }],
+            language: {
+                searchPlaceholder: 'Search inventory...',
+                emptyTable: 'No products yet. Add an item to start tracking inventory.',
+                zeroRecords: 'No products match your search.'
+            }
         });
 
-        // Flash message fade-in/fade-out
-        if ($('#flashMessageContainer').length) {
-            $('#flashMessageContainer').fadeIn(500).delay(3000).fadeOut(1000);
-        }
+        $('#productImageModal').on('show.bs.modal', function(event) {
+            const trigger = $(event.relatedTarget);
+            const title = trigger.data('title') || 'Product image';
+            const modal = $(this);
+
+            modal.find('.modal-title').text(title);
+            modal.find('#productImageModalImage').attr({
+                src: trigger.data('image'),
+                alt: title
+            });
+        }).on('hidden.bs.modal', function() {
+            $(this).find('#productImageModalImage').removeAttr('src');
+        });
     });
 </script>
 {% endblock %}

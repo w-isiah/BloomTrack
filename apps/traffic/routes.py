@@ -24,6 +24,10 @@ def system_info_report():
         flash('Login required to access this page.', 'error')
         return redirect(url_for('authentication_blueprint.login'))
 
+    if session.get('role') != 'super_admin':
+        flash('Only super admins can access the system info report.', 'danger')
+        return redirect(url_for('home_blueprint.index'))
+
     connection = None
     cursor = None
     system_data = []
@@ -38,7 +42,7 @@ def system_info_report():
 
         # Default query for today's records
         query = """
-            SELECT id, ip_address, mac_address, device_id, country, state, received_at
+            SELECT id, ip_address, device_id, country, state, received_at
             FROM system_info
             WHERE DATE(received_at) = %s
             ORDER BY received_at DESC
@@ -50,7 +54,7 @@ def system_info_report():
             start_date = request.form.get('start_date') or today
             end_date = request.form.get('end_date') or today
             query = """
-                SELECT id, ip_address, mac_address, device_id, country, state, received_at
+                SELECT id, ip_address, device_id, country, state, received_at
                 FROM system_info
                 WHERE DATE(received_at) BETWEEN %s AND %s
                 ORDER BY received_at DESC

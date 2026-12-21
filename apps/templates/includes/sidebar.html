@@ -34,259 +34,187 @@
 
     <!-- Sidebar Menu -->
     <nav class="mt-2">
+      {% set sales_paths = ['/sales', '/sales_view', '/discount_percentage'] %}
+      {% set report_paths = ['/dashboard_view', '/categories_dashboard', '/expense_cat_dash', '/jacaranda_plant_nurseries_maya_bulwanyi', '/system_info_report'] %}
+      {% set inventory_paths = ['/products', '/add_product', '/p_restock', '/categories', '/add_category'] %}
+      {% set farm_paths = ['/farms', '/add_farm'] %}
+      {% set customer_paths = ['/customers', '/add_customer'] %}
       <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-
-        <!-- Dashboard -->
-        <li class="nav-item {% if '#' in segment %}menu-open{% endif %}">
-          <a href="/index" class="nav-link {% if 'index' in segment %}active{% endif %}">
+        <li class="nav-item">
+          <a href="/index" class="nav-link {% if request.path == '/index' %}active{% endif %}">
             <i class="nav-icon fas fa-tachometer-alt"></i>
             <p>Dashboard</p>
           </a>
         </li>
 
-        <!-- Sell Items -->
-        <li class="nav-item">
-          <a href="/sales" class="nav-link {% if '#' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-cart-plus"></i>
-            <p>Sell Items</p>
-          </a>
-        </li>
-
-        <!-- Analytics -->
-        <li class="nav-item has-treeview {% if '#' in segment %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if '#' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-chart-line"></i>
-            <p>
-              Analytics
-              <i class="right fas fa-angle-left"></i>
-              <span class="badge badge-info right">6</span>
-            </p>
+        <li class="nav-item has-treeview {% if request.path in sales_paths %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in sales_paths %}active{% endif %}">
+            <i class="nav-icon fas fa-cash-register"></i>
+            <p>Sales<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/dashboard_view" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>Dashboard 1</p>
+              <a href="/sales" class="nav-link {% if request.path == '/sales' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Sell Items</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="/categories_dashboard" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>Dashboard 2</p>
+              <a href="/sales_view" class="nav-link {% if request.path == '/sales_view' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Sales &amp; Expenses</p>
               </a>
             </li>
-
-             <li class="nav-item">
-              <a href="/expense_cat_dash" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>Dashboard 3</p>
+            <li class="nav-item">
+              <a href="/discount_percentage" class="nav-link {% if request.path == '/discount_percentage' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Discount Calculator</p>
               </a>
             </li>
-
-
           </ul>
         </li>
 
-        <!-- View Sales -->
-        <li class="nav-item">
-          <a href="/sales_view" class="nav-link {% if '#' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-eye"></i>
-            <p>View Sales</p>
-          </a>
-        </li>
-
-
-         <!-- View Sales -->
-        <li class="nav-item">
-          <a href="/jacaranda_plant_nurseries_maya_bulwanyi" class="nav-link {% if '#' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-eye"></i>
-            <p>Marketing Dash</p>
-          </a>
-        </li>
-
-
-
-
-        <!-- Items -->
-        <li class="nav-item has-treeview {% if '#' in segment %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'products' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-cogs"></i>
-            <p>
-              Items
-              <i class="right fas fa-angle-left"></i>
-            </p>
+        <li class="nav-item has-treeview {% if request.path in inventory_paths or request.path.startswith('/edit_product/') or request.path.startswith('/edit_category/') %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in inventory_paths or request.path.startswith('/edit_product/') or request.path.startswith('/edit_category/') %}active{% endif %}">
+            <i class="nav-icon fas fa-boxes"></i>
+            <p>Inventory<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/products" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>View Items</p>
+              <a href="/products" class="nav-link {% if request.path == '/products' or request.path.startswith('/edit_product/') %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>View Items</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="{{ url_for('products_blueprint.add_product') }}" class="nav-link {% if 'add_product' in segment %}active{% endif %}">
-                <i class="far fa-plus-square nav-icon"></i>
-                <p>Add Item</p>
+              <a href="{{ url_for('products_blueprint.add_product') }}" class="nav-link {% if request.path == '/add_product' %}active{% endif %}">
+                <i class="far fa-plus-square nav-icon"></i><p>Add Item</p>
               </a>
             </li>
-            {% if session['role'] == 'super_admin' %}
             <li class="nav-item">
-              <a href="{{ url_for('p_restock_blueprint.p_restock') }}" class="nav-link {% if 'p_restock' in segment %}active{% endif %}">
-                <i class="fas fa-warehouse nav-icon"></i>
-                <p>Restock Item</p>
+              <a href="/categories" class="nav-link {% if request.path == '/categories' or request.path.startswith('/edit_category/') %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Categories</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="/add_category" class="nav-link {% if request.path == '/add_category' %}active{% endif %}">
+                <i class="far fa-plus-square nav-icon"></i><p>Add Category</p>
+              </a>
+            </li>
+            {% if session.get('role') == 'super_admin' %}
+            <li class="nav-item">
+              <a href="{{ url_for('p_restock_blueprint.p_restock') }}" class="nav-link {% if request.path == '/p_restock' %}active{% endif %}">
+                <i class="fas fa-warehouse nav-icon"></i><p>Restock Items</p>
               </a>
             </li>
             {% endif %}
           </ul>
         </li>
 
-        <!-- Categories -->
-        <li class="nav-item has-treeview {% if '#' in segment %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'categories' in segment %}active{% endif %}">
-            <i class="nav-icon fas fa-th"></i>
-            <p>
-              Categories
-              <i class="right fas fa-angle-left"></i>
-            </p>
+        <li class="nav-item has-treeview {% if request.path in farm_paths or request.path.startswith('/edit_farm/') %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in farm_paths or request.path.startswith('/edit_farm/') %}active{% endif %}">
+            <i class="nav-icon fas fa-seedling"></i>
+            <p>Farms<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/categories" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>View Categories</p>
+              <a href="/farms" class="nav-link {% if request.path == '/farms' or request.path.startswith('/edit_farm/') %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>View Farms</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="/add_category" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-plus-square nav-icon"></i>
-                <p>Add Category</p>
+              <a href="{{ url_for('farms_blueprint.add_farm') }}" class="nav-link {% if request.path == '/add_farm' %}active{% endif %}">
+                <i class="far fa-plus-square nav-icon"></i><p>Add Farm</p>
               </a>
             </li>
           </ul>
         </li>
 
-        <!-- farms -->
-        <li class="nav-item has-treeview {% if '#' in segment %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if '#' in segment %}active{% endif %}">
+        <li class="nav-item has-treeview {% if request.path in customer_paths or request.path.startswith('/edit_customer/') %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in customer_paths or request.path.startswith('/edit_customer/') %}active{% endif %}">
             <i class="nav-icon fas fa-users"></i>
-            <p>
-              farms
-              <i class="right fas fa-angle-left"></i>
-            </p>
+            <p>Customers<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/farms" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>View farms</p>
+              <a href="{{ url_for('customers_blueprint.customers') }}" class="nav-link {% if request.path == '/customers' or request.path.startswith('/edit_customer/') %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>View Customers</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="{{ url_for('farms_blueprint.add_farm') }}" class="nav-link {% if 'add_farm' in segment %}active{% endif %}">
-                <i class="far fa-plus-square nav-icon"></i>
-                <p>Add farm</p>
+              <a href="{{ url_for('customers_blueprint.add_customer') }}" class="nav-link {% if request.path == '/add_customer' %}active{% endif %}">
+                <i class="far fa-plus-square nav-icon"></i><p>Add Customer</p>
               </a>
             </li>
           </ul>
         </li>
 
-
-<!-- Traffic Report -->
-<li class="nav-item">
-  <a href="/system_info_report" class="nav-link {% if 'traffic_report' in segment %}active{% endif %}">
-    <i class="nav-icon fas fa-chart-bar"></i>
-    <p>
-      Website Traffic
-    </p>
-  </a>
-</li>
-
-
-
-
-
-
-<li class="nav-item has-treeview {% if 'customer' in segment %}menu-open{% endif %}">
-    <a href="#" class="nav-link {% if 'customer' in segment %}active{% endif %}">
-        <!-- Changed icon from fa-seedling to fa-users for customers -->
-        <i class="nav-icon fas fa-users"></i> <p>
-            Customers <i class="right fas fa-angle-left"></i>
-        </p>
-    </a>
-    <ul class="nav nav-treeview">
-        <li class="nav-item">
-            <!-- Assuming the main customers list view uses the segment 'customers' -->
-            <a href="{{ url_for('customers_blueprint.customers') }}" class="nav-link {% if 'customers' == segment or 'customer_details' in segment %}active{% endif %}"> 
-                <i class="far fa-circle nav-icon"></i>
-                <p>View Customers</p> 
-            </a>
+        <li class="nav-item has-treeview {% if request.path in report_paths %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in report_paths %}active{% endif %}">
+            <i class="nav-icon fas fa-chart-line"></i>
+            <p>Reports<i class="right fas fa-angle-left"></i></p>
+          </a>
+          <ul class="nav nav-treeview">
+            <li class="nav-item">
+              <a href="/dashboard_view" class="nav-link {% if request.path == '/dashboard_view' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Sales Overview</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="/categories_dashboard" class="nav-link {% if request.path == '/categories_dashboard' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Sales by Category</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="/expense_cat_dash" class="nav-link {% if request.path == '/expense_cat_dash' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Expenses by Category</p>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a href="/jacaranda_plant_nurseries_maya_bulwanyi" class="nav-link {% if request.path == '/jacaranda_plant_nurseries_maya_bulwanyi' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Product Catalog</p>
+              </a>
+            </li>
+            {% if session.get('role') == 'super_admin' %}
+            <li class="nav-item">
+              <a href="/system_info_report" class="nav-link {% if request.path == '/system_info_report' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Website Traffic</p>
+              </a>
+            </li>
+            {% endif %}
+          </ul>
         </li>
-        <li class="nav-item">
-            <!-- Link to the add customer page -->
-            <a href="{{ url_for('customers_blueprint.add_customer') }}" class="nav-link {% if 'add_customer' in segment %}active{% endif %}"> 
-                <i class="far fa-plus-square nav-icon"></i>
-                <p>Add a Customer</p> 
-            </a>
-        </li>
-    </ul>
-</li>
 
-
-
-
-
-
-
-
-        {% if session['role'] == 'super_admin' %}
-        <!-- User Accounts -->
-        <li class="nav-item has-treeview {% if '#' in segment %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if 'manage_users' in segment %}active{% endif %}">
+        {% if session.get('role') == 'super_admin' %}
+        <li class="nav-header">ADMINISTRATION</li>
+        <li class="nav-item has-treeview {% if request.path in ['/manage_users', '/add_user'] or request.path.startswith('/edit_user/') %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path in ['/manage_users', '/add_user'] or request.path.startswith('/edit_user/') %}active{% endif %}">
             <i class="nav-icon fas fa-user-cog"></i>
-            <p>
-              User Accounts
-              <i class="right fas fa-angle-left"></i>
-            </p>
+            <p>User Accounts<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/manage_users" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>View Users</p>
+              <a href="/manage_users" class="nav-link {% if request.path == '/manage_users' or request.path.startswith('/edit_user/') %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>View Users</p>
               </a>
             </li>
             <li class="nav-item">
-              <a href="/add_user" class="nav-link {% if '#' in segment %}active{% endif %}">
-                <i class="far fa-plus-square nav-icon"></i>
-                <p>Add User</p>
+              <a href="/add_user" class="nav-link {% if request.path == '/add_user' %}active{% endif %}">
+                <i class="far fa-plus-square nav-icon"></i><p>Add User</p>
               </a>
             </li>
           </ul>
         </li>
-
-            <!-- Audit -->
-        <li class="nav-item has-treeview {% if segment == 'inventory_view' %}menu-open{% endif %}">
-          <a href="#" class="nav-link {% if segment == 'inventory_view' %}active{% endif %}">
+        <li class="nav-item has-treeview {% if request.path == '/inventory_view' %}menu-open{% endif %}">
+          <a href="#" class="nav-link {% if request.path == '/inventory_view' %}active{% endif %}">
             <i class="nav-icon fas fa-clipboard-list"></i>
-            <p>
-              Audit
-              <i class="right fas fa-angle-left"></i>
-            </p>
+            <p>Audit<i class="right fas fa-angle-left"></i></p>
           </a>
           <ul class="nav nav-treeview">
             <li class="nav-item">
-              <a href="/inventory_view" class="nav-link {% if segment == 'inventory_view' %}active{% endif %}">
-                <i class="far fa-circle nav-icon"></i>
-                <p>Inventory Movement Report</p>
+              <a href="/inventory_view" class="nav-link {% if request.path == '/inventory_view' %}active{% endif %}">
+                <i class="far fa-circle nav-icon"></i><p>Inventory Movement</p>
               </a>
             </li>
-            <!-- Add other audit reports here if needed -->
           </ul>
         </li>
-
-
         {% endif %}
-
       </ul>
     </nav>
   </div>

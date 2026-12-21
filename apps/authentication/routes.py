@@ -1,7 +1,11 @@
+from functools import wraps
+import hmac
+from urllib.parse import urljoin, urlparse
 from flask import (
     render_template, redirect, request, url_for, flash, session, current_app, jsonify
 )
 from werkzeug.utils import secure_filename
+from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timedelta
 from PIL import Image
 import os
@@ -15,6 +19,52 @@ import pytz
 def get_kampala_time():
     kampala = pytz.timezone("Africa/Kampala")
     return datetime.now(kampala)
+
+
+def super_admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if 'id' not in session:
+            flash('Please log in first.', 'warning')
+            return redirect(url_for('authentication_blueprint.login'))
+        if session.get('role') != 'super_admin':
+            flash('Only super admins can manage user accounts.', 'danger')
+            return redirect(url_for('home_blueprint.index'))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def verify_user_password(stored_password, submitted_password):
+    if not isinstance(stored_password, str):
+        return False, False
+
+    is_werkzeug_hash = (
+        '$' in stored_password
+        and stored_password.startswith(('scrypt:', 'pbkdf2:'))
+    )
+    if is_werkzeug_hash:
+        try:
+            return check_password_hash(stored_password, submitted_password), False
+        except (TypeError, ValueError):
+            return False, False
+
+    matches_legacy_password = hmac.compare_digest(
+        stored_password.encode('utf-8'),
+        submitted_password.encode('utf-8')
+    )
+    return matches_legacy_password, matches_legacy_password
+
+
+def is_safe_redirect_target(target):
+    if not target or '\\' in target:
+        return False
+
+    host_url = urlparse(request.host_url)
+    target_url = urlparse(urljoin(request.host_url, target))
+    return (
+        target_url.scheme in ('http', 'https')
+        and target_url.netloc == host_url.netloc
+    )
 
 
 
@@ -35,9 +85,15 @@ def route_default():
 
 @blueprint.route('/login', methods=['GET', 'POST'])
 def login():
+    next_url = request.form.get('next') or request.args.get('next')
+    remember = request.form.get('remember') == '1'
+
     if request.method == 'POST':
-        username = request.form['username']
-        password = request.form['password']
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        if not username or not password:
+            flash('Enter your username and password.', 'warning')
+            return render_template('accounts/login.html', next=next_url, remember=remember)
 
         try:
             with get_db_connection() as connection:
@@ -46,7 +102,17 @@ def login():
                     user = cursor.fetchone()
 
                     if user:
-                        if user['password'] == password:  # Change this to hash check in production
+                        password_matches, needs_rehash = verify_user_password(
+                            user.get('password'),
+                            password
+                        )
+                        if password_matches:
+                            if needs_rehash:
+                                cursor.execute(
+                                    "UPDATE users SET password = %s WHERE id = %s",
+                                    (generate_password_hash(password), user['id'])
+                                )
+
                             current_time = get_kampala_time()
 
                             cursor.execute(
@@ -56,6 +122,7 @@ def login():
                             cursor.execute("UPDATE users SET is_online = 1 WHERE id = %s", (user['id'],))
                             connection.commit()
 
+                            session.clear()
                             session.update({
                                 'loggedin': True,
                                 'id': user['id'],
@@ -64,23 +131,25 @@ def login():
                                 'first_name': user.get('first_name'),
                                 'role': user.get('role'),
                                 'role1': user.get('role1'),
-                                'last_activity': current_time
+                                'last_activity': current_time.isoformat()
                             })
 
-                            # Session expires when browser is closed
-                            session.permanent = False
+                            session.permanent = remember
 
                             flash('Login successful!', 'success')
+                            if is_safe_redirect_target(next_url):
+                                return redirect(next_url)
                             return redirect(url_for('home_blueprint.index'))
                         else:
-                            flash('Incorrect password.', 'danger')
+                            flash('Invalid username or password.', 'danger')
                     else:
-                        flash('Username not found.', 'danger')
+                        flash('Invalid username or password.', 'danger')
 
-        except Exception as e:
-            flash(f"An error occurred: {str(e)}", 'danger')
+        except mysql.connector.Error:
+            current_app.logger.exception("Database error during login.")
+            flash('Unable to sign in right now. Please try again later.', 'danger')
 
-    return render_template('accounts/login.html')
+    return render_template('accounts/login.html', next=next_url, remember=remember)
 
 @login_required
 @blueprint.before_app_request
@@ -165,14 +234,9 @@ def logout():
     return redirect(url_for('authentication_blueprint.login'))
 
 
-@login_required
 @blueprint.route('/force_logout/<int:user_id>')
+@super_admin_required
 def force_logout(user_id):
-    role = session.get('role')
-    if role not in ['admin', 'super_admin']:
-        flash("You do not have permission to force logout users.", "warning")
-        return redirect(url_for('authentication_blueprint.login'))
-
     try:
         with get_db_connection() as connection:
             with connection.cursor(dictionary=True) as cursor:
@@ -197,55 +261,45 @@ def force_logout(user_id):
     return redirect(url_for('authentication_blueprint.manage_users'))
 
 
-@login_required
 @blueprint.route('/manage_users')
+@super_admin_required
 def manage_users():
-    role = session.get('role')
-    
-    # Define exclusions based on the current user's role
-    excluded_roles_map = {
-        'admin': ['admin', 'super_admin'],
-        'inventory_manager': ['admin', 'inventory_manager', 'super_admin', 'class_teacher'],
-        'super_admin': ['super_admin']
-    }
-
-    if role not in excluded_roles_map:
-        flash('You do not have permission to access this page.', 'warning')
-        return redirect(url_for('authentication_blueprint.login'))
-
-    excluded_roles = excluded_roles_map[role]
-
     try:
         with get_db_connection() as connection:
             with connection.cursor(dictionary=True) as cursor:
-                placeholders = ','.join(['%s'] * len(excluded_roles))
-                query = f"SELECT * FROM users WHERE role NOT IN ({placeholders})"
-                cursor.execute(query, tuple(excluded_roles))
+                cursor.execute(
+                    "SELECT id, username, role, is_online FROM users "
+                    "WHERE role != %s ORDER BY username",
+                    ('super_admin',)
+                )
                 users = cursor.fetchall()
     except Exception as e:
-        logger.error(f"Error fetching users: {e}")
+        current_app.logger.exception("Error fetching users.")
         flash("Error fetching user data.", "danger")
         return redirect(url_for('home_blueprint.index'))
 
     return render_template('accounts/manage_users.html', users=users, num=len(users))
 
 
-@login_required
-# Flask route (suggested)
 @blueprint.route('/get_all_user_statuses', methods=['GET'])
+@super_admin_required
 def get_all_user_statuses():
     try:
         with get_db_connection() as connection:
             with connection.cursor(dictionary=True) as cursor:
-                cursor.execute("SELECT id, is_online FROM users")
+                cursor.execute(
+                    "SELECT id, is_online FROM users WHERE role != %s",
+                    ('super_admin',)
+                )
                 statuses = cursor.fetchall()
                 return jsonify(statuses)
     except Exception as e:
-        return jsonify([]), 500
+        current_app.logger.exception("Error fetching user statuses.")
+        return jsonify({'error': 'Unable to retrieve user statuses.'}), 500
 
 
-@login_required
 @blueprint.route('/activity_logs/<int:id>', methods=['GET', 'POST'])
+@super_admin_required
 def activity_logs(id):
     try:
         with get_db_connection() as connection:
@@ -264,17 +318,19 @@ def activity_logs(id):
                 return render_template('accounts/activity_logs.html', activities=activities)
     except Exception as e:
         flash(f"An error occurred: {str(e)}", 'danger')
-        return redirect(url_for('authentication_blueprint.login'))
+        return redirect(url_for('authentication_blueprint.manage_users'))
 
 
-@login_required
-# Add user
 @blueprint.route('/add_user', methods=['GET', 'POST'])
+@super_admin_required
 def add_user():
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
         role = request.form['role']
+        if role != 'user':
+            flash('Only standard user accounts can be created here.', 'danger')
+            return redirect(url_for('authentication_blueprint.add_user'))
         first_name = request.form['first_name']
         last_name = request.form['last_name']
         other_name = request.form['other_name']
@@ -298,19 +354,27 @@ def add_user():
                     cursor.execute(''' 
                         INSERT INTO users (username, password, role, first_name, last_name, other_name, profile_image)
                         VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ''', (username, password, role, first_name, last_name, other_name, profile_image))
+                    ''', (
+                        username,
+                        generate_password_hash(password),
+                        role,
+                        first_name,
+                        last_name,
+                        other_name,
+                        profile_image
+                    ))
                     connection.commit()
                     flash('User added successfully!', 'success')
                 except mysql.connector.Error as err:
                     flash(f'Error: {err}', 'danger')
 
-        return redirect(url_for('home_blueprint.index'))  # Redirect to user management page
+        return redirect(url_for('authentication_blueprint.manage_users'))
 
     return render_template("accounts/add_user.html", role=session.get('role'), username=session.get('username'))
 
 
 @blueprint.route('/edit_user/<int:id>', methods=['GET', 'POST'])
-@login_required
+@super_admin_required
 def edit_user(id):
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -321,7 +385,10 @@ def edit_user(id):
 
             if not user:
                 flash("User not found.", "danger")
-                return redirect(url_for("home_blueprint.index"))
+                return redirect(url_for("authentication_blueprint.manage_users"))
+            if user.get('role') == 'super_admin':
+                flash("Super admin accounts cannot be edited here.", "warning")
+                return redirect(url_for("authentication_blueprint.manage_users"))
 
             if request.method == 'POST':
                 try:
@@ -330,18 +397,24 @@ def edit_user(id):
                     first_name = request.form.get('first_name')
                     last_name = request.form.get('last_name')
                     other_name = request.form.get('other_name')
-                    password = request.form.get('password')
+                    new_password = request.form.get('password')
                     role = request.form.get('role')
                     role1 = request.form.get('role1') or None
                     profile_image = request.files.get('profile_image')
+
+                    if role not in ('user', user['role']):
+                        flash("Invalid user role.", "danger")
+                        return redirect(url_for("authentication_blueprint.edit_user", id=id))
 
                     # Normalize role1
                     if role1 in ('None', ''):
                         role1 = None
 
-                    # Use existing password if blank
-                    if not password:
-                        password = get_user_password(cursor, id)
+                    password = (
+                        generate_password_hash(new_password)
+                        if new_password
+                        else get_user_password(cursor, id)
+                    )
 
                     # Handle image upload (or keep existing)
                     profile_image_path = handle_profile_image(cursor, profile_image, id)
@@ -370,8 +443,8 @@ def edit_user(id):
             # GET request – render edit form
             return render_template("accounts/edit_user.html", user=user)
 
-@login_required
 @blueprint.route('/view_user/<int:id>', methods=['GET'])
+@super_admin_required
 def view_user(id):
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -400,8 +473,8 @@ def view_user(id):
     )
 
 
-@login_required
 @blueprint.route('/edit_user_roles/<int:id>', methods=['GET', 'POST'])
+@super_admin_required
 def edit_user_roles(id):
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -444,8 +517,8 @@ def edit_user_roles(id):
     )
 
 
-@login_required
 @blueprint.route('/view_user_cat_roles/<int:id>', methods=['GET'])
+@super_admin_required
 def view_user_cat_roles(id):
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -469,8 +542,8 @@ def view_user_cat_roles(id):
     )
 
 
-@login_required
 @blueprint.route('/edit_user_cat_roles/<int:id>', methods=['GET', 'POST'])
+@super_admin_required
 def edit_user_cat_roles(id):
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
@@ -542,20 +615,28 @@ def profile_image():
 
 
 
-@login_required
-# Route for deleting a user
-@blueprint.route('/delete_user/<int:id>', methods=['GET'])
+@blueprint.route('/delete_user/<int:id>', methods=['POST'])
+@super_admin_required
 def delete_user(id):
     with get_db_connection() as connection:
         with connection.cursor() as cursor:
             try:
+                cursor.execute('SELECT role FROM users WHERE id = %s', (id,))
+                user = cursor.fetchone()
+                if not user:
+                    flash('User not found.', 'warning')
+                    return redirect(url_for('authentication_blueprint.manage_users'))
+                if user[0] == 'super_admin':
+                    flash('Super admin accounts cannot be deleted here.', 'warning')
+                    return redirect(url_for('authentication_blueprint.manage_users'))
+
                 cursor.execute('DELETE FROM users WHERE id = %s', (id,))
                 connection.commit()
                 flash('User deleted successfully!', 'success')
             except mysql.connector.Error as err:
                 flash(f'Error: {err}', 'danger')
 
-    return redirect(url_for('home_blueprint.index'))
+    return redirect(url_for('authentication_blueprint.manage_users'))
 
 
 
@@ -582,9 +663,13 @@ def handle_image_upload(image_file):
     return filename
 
 
-@login_required
 @blueprint.route('/edit_user_profile/<int:id>', methods=['GET', 'POST'])
+@login_required
 def edit_user_profile(id):
+    if session.get('id') != id:
+        flash('You can only edit your own profile.', 'danger')
+        return redirect(url_for('home_blueprint.index'))
+
     with get_db_connection() as connection:
         with connection.cursor(dictionary=True) as cursor:
             
@@ -595,11 +680,15 @@ def edit_user_profile(id):
                 first_name = request.form['first_name']
                 last_name = request.form['last_name']
                 other_name = request.form['other_name']
-                password = request.form['password']
+                new_password = request.form['password']
                 profile_image = request.files.get('profile_image')
 
                 # Use existing password if none is provided
-                password = password if password else get_user_password(cursor, id)
+                password = (
+                    generate_password_hash(new_password)
+                    if new_password
+                    else get_user_password(cursor, id)
+                )
                 
                 # Process profile image
                 profile_image_path = handle_profile_image(cursor, profile_image, id)

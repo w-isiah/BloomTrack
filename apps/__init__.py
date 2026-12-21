@@ -1,8 +1,9 @@
 import os
 from datetime import timedelta
-from flask import Flask, session, g
+from flask import Flask, session, g, current_app
 from flask_wtf.csrf import CSRFProtect
 from importlib import import_module
+import mysql.connector
 
 from apps.config import Config
 from apps.db import get_db_connection  # Ensure this is used somewhere or remove
@@ -39,4 +40,23 @@ def create_app(config_class=Config):
         """Store user ID from session in the application context."""
         g.user_id = session.get('id')
 
-    return app 
+    @app.context_processor
+    def inject_low_stock_count():
+        if not session.get('id'):
+            return {'low_stock_count': None}
+
+        try:
+            with get_db_connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT COUNT(*) FROM product_list "
+                        "WHERE quantity <= reorder_level"
+                    )
+                    result = cursor.fetchone()
+        except mysql.connector.Error:
+            current_app.logger.exception("Unable to load the navigation stock alert.")
+            return {'low_stock_count': None}
+
+        return {'low_stock_count': result[0] if result else 0}
+
+    return app

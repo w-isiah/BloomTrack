@@ -97,8 +97,10 @@
               <div class="col-md-6 form-group">
                 <label for="role">Role</label>
                 <select class="form-control form-control-lg select2" name="role" id="role" style="width: 100%;" required>
-                  <option value="user" {% if user.role == 'user' %}selected{% endif %}>user</option>
-                  
+                  {% if user.role != 'user' %}
+                  <option value="{{ user.role }}" selected>{{ user.role|replace('_', ' ')|title }}</option>
+                  {% endif %}
+                  <option value="user" {% if user.role == 'user' %}selected{% endif %}>User</option>
                 </select>
               </div>
 

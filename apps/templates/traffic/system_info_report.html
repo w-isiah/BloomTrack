@@ -1,6 +1,6 @@
 {% extends "layouts/base.html" %}
 
-{% block title %}System Info Report{% endblock %}
+{% block title %}Website Traffic Report{% endblock %}
 
 {% block stylesheets %}
 <!-- Fonts & Core Styles -->
@@ -30,12 +30,12 @@
         <div class="container-fluid">
             <div class="row mb-2">
                 <div class="col-sm-6">
-                    <h1><i class="fas fa-desktop"></i> System Info Report</h1>
+                    <h1><i class="fas fa-chart-bar"></i> Website Traffic Report</h1>
                 </div>
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-right">
                         <li class="breadcrumb-item"><a href="/index">Home</a></li>
-                        <li class="breadcrumb-item active">System Info Report</li>
+                        <li class="breadcrumb-item active">Website Traffic Report</li>
                     </ol>
                 </div>
             </div>
@@ -86,6 +86,11 @@
 
             {% if searched %}
 
+            <div class="alert alert-info" role="note">
+                Visitor details are browser-reported. Country and region are inferred from timezone,
+                browser IDs may be reset, and MAC addresses are not collected.
+            </div>
+
             <!-- System Info Summary -->
             <div class="row mb-4">
                 <div class="col-lg-4 col-6">
@@ -101,7 +106,7 @@
                     <div class="info-box bg-secondary">
                         <span class="info-box-icon"><i class="fas fa-globe"></i></span>
                         <div class="info-box-content">
-                            <span class="info-box-text">Unique Countries</span>
+                            <span class="info-box-text">Reported Countries</span>
                             {% set unique_countries = system_data|map(attribute='country')|unique|list|length %}
                             <span class="info-box-number">{{ unique_countries }}</span>
                         </div>
@@ -111,7 +116,7 @@
                     <div class="info-box bg-success">
                         <span class="info-box-icon"><i class="fas fa-laptop-code"></i></span>
                         <div class="info-box-content">
-                            <span class="info-box-text">Unique Devices</span>
+                            <span class="info-box-text">Browser IDs (approx.)</span>
                             {% set unique_devices = system_data|map(attribute='device_id')|unique|list|length %}
                             <span class="info-box-number">{{ unique_devices }}</span>
                         </div>
@@ -130,11 +135,10 @@
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>IP Address</th>
-                                <th>MAC Address</th>
-                                <th>Device ID</th>
-                                <th>Country</th>
-                                <th>State</th>
+                                <th>Public IP (reported)</th>
+                                <th>Browser ID</th>
+                                <th>Timezone Country</th>
+                                <th>Timezone Region</th>
                                 <th>Received At</th>
                             </tr>
                         </thead>
@@ -143,7 +147,6 @@
                             <tr>
                                 <td>{{ row.id }}</td>
                                 <td>{{ row.ip_address or 'N/A' }}</td>
-                                <td>{{ row.mac_address or 'N/A' }}</td>
                                 <td>{{ row.device_id or 'N/A' }}</td>
                                 <td>{{ row.country or 'N/A' }}</td>
                                 <td>{{ row.state or 'N/A' }}</td>

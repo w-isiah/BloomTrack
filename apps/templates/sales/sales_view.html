@@ -53,7 +53,7 @@
     <section class="content">
         <div class="container-fluid">
             <form method="POST" class="card card-primary card-outline p-3 mb-4">
-                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="row">
                     <div class="col-md-3">
                         <label>Start Date:</label>
@@ -110,7 +110,7 @@
                     </div>
                 </div>
                 <div class="col-md-2">
-                    <div class="info-box bg-danger">
+                    <div class="info-box bg-secondary">
                         <span class="info-box-icon"><i class="fas fa-money-bill-wave"></i></span>
                         <div class="info-box-content">
                             <span class="info-box-text">Expenses</span>
@@ -141,9 +141,9 @@
                                 <th>Farm</th>
                                 <th>Product</th>
                                 <th>Customer</th>
-                                <th class="money">Price</th>
+                                <th class="money">Unit Price</th>
                                 <th>Discount</th>
-                                <th class="money">Discounted</th>
+                                <th class="money">Net Unit Price</th>
                                 <th>Qty</th>
                                 <th>Date</th>
                                 <th>Action</th>
@@ -176,7 +176,7 @@
             </div>
 
             <!-- Expenses Table (Updated: displays e.farm_name) -->
-            <div class="card card-danger mb-4">
+            <div class="card card-secondary mb-4">
                 <div class="card-header"><h3 class="card-title">Expenses List</h3></div>
                 <div class="card-body">
                     {% if expenses %}
@@ -239,7 +239,7 @@
 function formatMoneyCells() {
     $('.money').each(function() {
         let val = parseFloat($(this).text().replace(/,/g,''));
-        if(!isNaN(val)) $(this).text(val.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2}));
+        if(!isNaN(val)) $(this).text(`UGX ${val.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}`);
     });
 }
 $(document).ready(function() {
