@@ -110,11 +110,11 @@
         <div class="col-lg-3 col-6">
           <div class="small-box bg-primary">
             <div class="inner">
-              <h5>Today's QTY Sales: {{ total_items_sold_today or 0 }}</h5>
-              <p>Sell</p>
+              <h5>{{ total_items_sold_today or 0 }}</h5>
+              <p>Items Sold Today</p>
             </div>
             <div class="icon"><i class="fas fa-cash-register"></i></div>
-            <a href="/sales" class="small-box-footer">Sell Items <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="/sales" class="small-box-footer">Record a Sale <i class="fas fa-arrow-circle-right"></i></a>
           </div>
         </div>
 
@@ -122,8 +122,8 @@
         <div class="col-lg-3 col-6">
           <div class="small-box bg-indigo">
             <div class="inner">
-              <h5>Today's Expenses: {{ total_expenses_today }}</h5>
-              <p>Expenses</p>
+              <h5>{{ total_expenses_today }}</h5>
+              <p>Expenses Today</p>
             </div>
             <div class="icon"><i class="fas fa-receipt"></i></div>
             <a href="/add_expense" class="small-box-footer">Add Expenses <i class="fas fa-arrow-circle-right"></i></a>
@@ -132,10 +132,10 @@
 
         <!-- Sales Today -->
         <div class="col-lg-3 col-6">
-          <div class="small-box bg-warning">
+          <div class="small-box bg-info">
             <div class="inner">
               <h5>{{ total_sales_today }}</h5>
-              <p>Total Sales Today</p>
+              <p>Sales Today</p>
             </div>
             <div class="icon"><i class="fas fa-calendar-day"></i></div>
             <a href="/sales_view" class="small-box-footer">View Sales <i class="fas fa-arrow-circle-right"></i></a>
@@ -144,25 +144,28 @@
 
         <!-- Yesterday -->
         <div class="col-lg-3 col-6">
-          <div class="small-box bg-danger">
+          <div class="small-box bg-secondary">
             <div class="inner">
               <h5>{{ total_sales_yesterday }}</h5>
-              <p>Yesterday's Sales</p>
+              <p>Sales Yesterday</p>
             </div>
             <div class="icon"><i class="fas fa-calendar-minus"></i></div>
             <a href="/sales_view" class="small-box-footer">View Sales <i class="fas fa-arrow-circle-right"></i></a>
           </div>
         </div>
 
-        <!-- Stock -->
+        <!-- Low Stock -->
         <div class="col-lg-3 col-6">
-          <div class="small-box bg-success">
+          <div class="small-box {{ 'bg-warning' if products_to_reorder else 'bg-success' }}">
             <div class="inner">
-              <h5>Stock</h5>
-              <p>Activities</p>
+              <h5>{{ products_to_reorder|length }}</h5>
+              <p>Items Need Restocking</p>
             </div>
             <div class="icon"><i class="fas fa-boxes"></i></div>
-            <a href="/items_index" class="small-box-footer">View Stock <i class="fas fa-arrow-circle-right"></i></a>
+            <a href="/p_restock" class="small-box-footer">
+              {{ 'Manage Stock' if session.get('role') == 'super_admin' else 'View Stock' }}
+              <i class="fas fa-arrow-circle-right"></i>
+            </a>
           </div>
         </div>
 
@@ -170,8 +173,8 @@
         <div class="col-lg-3 col-6">
           <div class="small-box bg-teal">
             <div class="inner">
-              <h5>Customers</h5>
-              <p>Activities</p>
+              <h5>{{ total_customers }}</h5>
+              <p>Customers</p>
             </div>
             <div class="icon"><i class="fas fa-users"></i></div>
             <a href="/customers" class="small-box-footer">View Customers <i class="fas fa-arrow-circle-right"></i></a>
@@ -183,8 +186,8 @@
         <div class="col-lg-3 col-6">
           <div class="small-box bg-dark">
             <div class="inner">
-              <h5>User Accounts</h5>
-              <p>Activities</p>
+              <h5>{{ total_users }}</h5>
+              <p>User Accounts</p>
             </div>
             <div class="icon"><i class="fas fa-user-shield"></i></div>
             <a href="/manage_users" class="small-box-footer">Manage Users <i class="fas fa-arrow-circle-right"></i></a>
@@ -193,32 +196,47 @@
         {% endif %}
       </div>
 
-      <!-- Low Stock Table -->
+      <!-- Restock Needed -->
       <div class="card mt-4">
         <div class="card-header border-transparent">
-          <h3 class="card-title">Low Stock</h3>
+          <h3 class="card-title">Restock Needed</h3>
         </div>
         <div class="card-body">
           <table id="lowStockTable" class="display nowrap table table-bordered" style="width:100%">
             <thead>
               <tr>
                 <th>Product Name</th>
+                <th>Farm</th>
                 <th>Quantity</th>
+                <th>Reorder Level</th>
+                <th>Status</th>
                 <th>SKU</th>
-                <th>Copy</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {% for product in products_to_reorder %}
-              <tr class="{% if product.quantity < 5 %}table-warning{% endif %}">
+              <tr class="{% if product.quantity == 0 %}table-danger{% else %}table-warning{% endif %}">
                 <td>{{ product.name }}</td>
+                <td>{{ product.farm_name or 'Not assigned' }}</td>
                 <td>{{ product.quantity }}</td>
+                <td>{{ product.reorder_level }}</td>
+                <td>
+                  {% if product.quantity == 0 %}
+                  <span class="badge badge-danger">Out of stock</span>
+                  {% else %}
+                  <span class="badge badge-warning">Low stock</span>
+                  {% endif %}
+                </td>
                 <td>{{ product.sku }}</td>
                 <td>
                   <button class="btn btn-sm btn-outline-primary"
                           onclick="copyToClipboard({{ product.sku | tojson }})">
                     <i class="fas fa-copy"></i>
                   </button>
+                  {% if session.get('role') == 'super_admin' %}
+                  <a href="/p_restock" class="btn btn-sm btn-warning">Restock</a>
+                  {% endif %}
                 </td>
               </tr>
               {% endfor %}

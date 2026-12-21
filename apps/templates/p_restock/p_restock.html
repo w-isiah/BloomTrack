@@ -121,13 +121,17 @@
                         <td>{{ i.quantity }}</td>
 
                         <td>
+                          {% if session.get('role') == 'super_admin' %}
                           <form action="{{ url_for('p_restock_blueprint.restock_item') }}" method="POST">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="sku" value="{{ i.sku }}">
                             <input type="number" name="quantity" min="{{ 0 - i.quantity }}" value="1" step="1" class="form-control form-control-sm" style="width: 80px;" aria-label="Quantity change for {{ i.name }}">
                             <small class="form-text text-muted">Use a negative number to reduce stock.</small>
                             <button type="submit" class="btn btn-sm btn-warning" style="margin-top: 5px;">Update</button>
                           </form>
+                          {% else %}
+                          <span class="text-muted">Only super admins can adjust stock.</span>
+                          {% endif %}
                         </td>
                       </tr>
                       {% endfor %}

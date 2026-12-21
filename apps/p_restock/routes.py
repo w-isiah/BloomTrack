@@ -65,6 +65,10 @@ def restock_item():
         flash("You must be logged in to adjust product quantities.", "danger")
         return redirect(url_for('authentication_blueprint.login'))
 
+    if session.get('role') != 'super_admin':
+        flash("Only super admins can adjust product quantities.", "danger")
+        return redirect(url_for('p_restock_blueprint.p_restock'))
+
     sku = (request.form.get('sku') or '').strip()
     quantity_value = request.form.get('quantity', '')
 

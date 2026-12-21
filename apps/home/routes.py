@@ -63,6 +63,12 @@ def index():
                     flash('User not found. Please log in again.', 'error')
                     return redirect(url_for('authentication_blueprint.login'))
 
+                total_users = 0
+                if user['role'] == 'super_admin':
+                    cursor.execute("SELECT COUNT(*) AS total_users FROM users")
+                    user_count_result = cursor.fetchone()
+                    total_users = user_count_result['total_users'] or 0
+
                 # Dates in Kampala timezone
                 kampala_now = get_kampala_time()
                 today = kampala_now.strftime('%Y-%m-%d')
@@ -81,11 +87,17 @@ def index():
                 expense_result = cursor.fetchone()
                 total_expenses_today = expense_result['total_expenses_today'] or Decimal("0.00")
 
+                cursor.execute("SELECT COUNT(*) AS total_customers FROM customer_list")
+                customer_result = cursor.fetchone()
+                total_customers = customer_result['total_customers'] or 0
+
                 # Products to reorder
                 cursor.execute("""
-                    SELECT * FROM product_list
-                    WHERE reorder_level > quantity
-                    ORDER BY name
+                    SELECT p.*, f.name AS farm_name
+                    FROM product_list p
+                    LEFT JOIN farm_list f ON p.farm_id = f.farm_id
+                    WHERE p.reorder_level > p.quantity
+                    ORDER BY p.name
                 """)
                 products_to_reorder = cursor.fetchall()
 
@@ -98,6 +110,8 @@ def index():
                     'total_sales_yesterday': format_to_ugx(total_sales_yesterday),
                     'total_expenses_today': format_to_ugx(total_expenses_today),
                     'total_items_sold_today': total_items_sold_today,
+                    'total_customers': total_customers,
+                    'total_users': total_users,
                     'products_to_reorder': products_to_reorder,
                     'segment': 'index'
                 }
